@@ -16,7 +16,7 @@ export default function AdminOrdersPage() {
       const res = await fetch('/api/orders', { headers: { Authorization: `Bearer ${token}` } });
       if (res.ok) {
         const data = await res.json();
-        setOrders(data.orders || data || []);
+        setOrders(data.orders || []);
       }
     } catch (e) {
       console.error(e);
@@ -68,18 +68,20 @@ export default function AdminOrdersPage() {
     return cleaned;
   };
 
-  // ✅ NEW: WhatsApp Confirmation Message
-  const sendOrderConfirmationWhatsApp = (phone, orderId) => {
+  // ✅ Send WhatsApp Receipt Link
+  const sendReceiptWhatsApp = (phone, orderId) => {
     let targetPhone = phone;
     if (!targetPhone) {
       targetPhone = prompt("No phone number on file. Enter customer's WhatsApp number:");
       if (!targetPhone) return;
     }
     const cleanPhone = formatPhoneForWhatsApp(targetPhone);
-    const msg = encodeURIComponent(`Hello! We have received your order #${orderId.slice(-6).toUpperCase()} on Omegally. \n\nPlease check your email for your receipt and order details. We will process your order shortly! Thank you for shopping with us.`);
+    const receiptLink = `${window.location.origin}/receipt/${orderId}`;
+    const msg = encodeURIComponent(`Hello! Your payment for Order #${orderId.slice(-6).toUpperCase()} has been confirmed. \n\nHere is your receipt: ${receiptLink}\n\nThank you for shopping with Omegally!`);
     window.open(`https://wa.me/${cleanPhone}?text=${msg}`, '_blank');
   };
 
+  // ✅ Send Email Receipt
   const handleSendEmail = async (orderId) => {
     setSendingEmail(true);
     try {
@@ -126,7 +128,7 @@ export default function AdminOrdersPage() {
           <div>
             <h1 style={{ fontSize: '2rem', fontWeight: 800, letterSpacing: '-0.02em', margin: 0 }}>Manage Orders</h1>
             <p style={{ color: 'var(--text-secondary)', marginTop: '8px', fontSize: '0.95rem' }}>
-              {orders.length} total orders · {orders.filter(o => o.paymentStatus === 'pending_review').length} awaiting review
+              {orders.length} total · {orders.filter(o => o.paymentStatus === 'pending_review').length} pending
             </p>
           </div>
           <button onClick={exportToCSV} style={{ padding: '10px 20px', background: 'var(--bg-elevated)', border: '1px solid var(--border)', borderRadius: '100px', fontWeight: 600, fontSize: '0.9rem', cursor: 'pointer', color: 'var(--text)', display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -189,6 +191,7 @@ export default function AdminOrdersPage() {
 
               <div style={{ padding: '24px' }}>
                 
+                {/* Customer Info */}
                 <div style={{ background: 'var(--bg)', padding: '20px', borderRadius: 'var(--radius-sm)', marginBottom: '24px', border: '1px solid var(--border)' }}>
                   <h4 style={{ fontWeight: 700, marginBottom: '12px', fontSize: '0.85rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '1px' }}>Customer Info</h4>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '0.9rem' }}>
@@ -197,19 +200,20 @@ export default function AdminOrdersPage() {
                     {selected.altPhone && <div><strong>Alt Phone:</strong> {selected.altPhone}</div>}
                     {selected.landmark && <div><strong>Landmark:</strong> {selected.landmark}</div>}
                     {selected.user?.address && <div><strong>Address:</strong> {selected.user.address}</div>}
-                    {selected.note && <div style={{ marginTop: '8px', padding: '10px', background: 'rgba(37,99,235,0.05)', borderRadius: '6px', borderLeft: '3px solid var(--primary)' }}><strong>Note:</strong> {selected.note}</div>}
                   </div>
                 </div>
 
+                {/* Paystack Reference */}
                 <div style={{ background: 'rgba(0,195,247,0.05)', border: '1px solid rgba(0,195,247,0.2)', padding: '16px', borderRadius: 'var(--radius-sm)', marginBottom: '24px', display: 'flex', alignItems: 'center', gap: '12px' }}>
                   <i className="fas fa-shield-alt" style={{ color: '#00C3F7', fontSize: '1.2rem' }}></i>
                   <div>
                     <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', textTransform: 'uppercase', fontWeight: 700 }}>Paystack Reference</div>
-                    <div style={{ fontWeight: 600, fontSize: '0.9rem', wordBreak: 'break-all' }}>{selected.paystackReference || 'Manual Payment (No Reference)'}</div>
+                    <div style={{ fontWeight: 600, fontSize: '0.9rem', wordBreak: 'break-all' }}>{selected.paystackReference || 'Manual Payment'}</div>
                   </div>
                 </div>
 
-                <h4 style={{ fontWeight: 700, marginBottom: '12px', fontSize: '0.85rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '1px' }}>Items Ordered</h4>
+                {/* Items */}
+                <h4 style={{ fontWeight: 700, marginBottom: '12px', fontSize: '0.85rem', color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '1px' }}>Items</h4>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginBottom: '24px' }}>
                   {selected.items.map((item, i) => (
                     <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', paddingBottom: '12px', borderBottom: '1px solid var(--border)' }}>
@@ -225,31 +229,24 @@ export default function AdminOrdersPage() {
                   ))}
                 </div>
 
+                {/* Totals */}
                 <div style={{ background: 'var(--bg)', padding: '16px', borderRadius: 'var(--radius-sm)', marginBottom: '24px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '0.9rem' }}><span style={{ color: 'var(--text-secondary)' }}>Total Amount</span><strong>₦{selected.totalAmount.toLocaleString()}</strong></div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '0.9rem' }}><span style={{ color: 'var(--text-secondary)' }}>Amount Paid</span><strong style={{ color: 'var(--success)' }}>₦{selected.amountPaid?.toLocaleString() || '0'}</strong></div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '0.9rem' }}><span style={{ color: 'var(--text-secondary)' }}>Total</span><strong>₦{selected.totalAmount.toLocaleString()}</strong></div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '0.9rem' }}><span style={{ color: 'var(--text-secondary)' }}>Paid</span><strong style={{ color: 'var(--success)' }}>₦{selected.amountPaid?.toLocaleString() || '0'}</strong></div>
                 </div>
 
-                {/* ✅ UPDATED ACTION BUTTONS */}
+                {/* ✅ ACTION BUTTONS: WhatsApp + Email */}
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', paddingTop: '16px', borderTop: '1px solid var(--border)' }}>
-                  
-                  {/* WhatsApp Button Replaces Confirm Paid */}
-                  <button onClick={() => sendOrderConfirmationWhatsApp(selected.user?.phone, selected._id)} style={{ flex: '1 1 140px', padding: '14px', background: '#25D366', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
-                    <i className="fab fa-whatsapp"></i> Notify Customer
+                  <button onClick={() => sendReceiptWhatsApp(selected.user?.phone, selected._id)} style={{ flex: '1 1 140px', padding: '14px', background: '#25D366', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
+                    <i className="fab fa-whatsapp"></i> WhatsApp Receipt
                   </button>
-
+                  <button onClick={() => handleSendEmail(selected._id)} disabled={sendingEmail} style={{ flex: '1 1 140px', padding: '14px', background: '#4F46E5', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 700, fontSize: '0.9rem', cursor: sendingEmail ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', opacity: sendingEmail ? 0.7 : 1 }}>
+                    {sendingEmail ? <><i className="fas fa-spinner fa-spin"></i> Sending...</> : <><i className="fas fa-envelope"></i> Email Receipt</>}
+                  </button>
                   <button onClick={() => updateStatus(selected._id, 'delivered')} style={{ flex: '1 1 140px', padding: '14px', background: 'var(--primary)', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
                     <i className="fas fa-truck"></i> Delivered
                   </button>
-                  
-                  <button onClick={() => updateStatus(selected._id, 'failed')} style={{ flex: '1 1 140px', padding: '14px', background: 'rgba(239,68,68,0.1)', color: 'var(--danger)', border: '1px solid var(--danger)', borderRadius: '8px', fontWeight: 700, fontSize: '0.9rem', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
-                    <i className="fas fa-times-circle"></i> Reject
-                  </button>
                 </div>
-
-                <button onClick={() => handleSendEmail(selected._id)} disabled={sendingEmail} style={{ width: '100%', marginTop: '10px', padding: '14px', background: '#4F46E5', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 700, fontSize: '0.9rem', cursor: sendingEmail ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', opacity: sendingEmail ? 0.7 : 1 }}>
-                  {sendingEmail ? <><i className="fas fa-spinner fa-spin"></i> Sending Email...</> : <><i className="fas fa-envelope"></i> Email Receipt to Customer</>}
-                </button>
 
               </div>
             </div>

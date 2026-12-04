@@ -35,12 +35,12 @@ export default function AdminDashboardPage() {
     fetchData();
   }, []);
 
-  // --- STATISTICS CALCULATIONS ---
+  // --- CALCULATIONS ---
   
-  // 1. General Stats (Accurate Math)
+  // 1. Total Revenue (Only count what was actually paid via Paystack)
   const totalRevenue = orders.reduce((sum, o) => sum + (o.amountPaid || 0), 0);
   
-  // Outstanding balance for installment orders
+  // 2. Outstanding Balance (For installment plans)
   const totalOutstanding = orders.reduce((sum, o) => {
     if (o.paymentMethod === 'installment' && o.paymentStatus !== 'paid') {
       return sum + (o.totalAmount - (o.amountPaid || 0));
@@ -48,19 +48,19 @@ export default function AdminDashboardPage() {
     return sum;
   }, 0);
 
-  const totalItemsSold = orders.reduce((sum, o) => sum + o.items.reduce((iSum, i) => iSum + (i.qty || i.quantity || 1), 0), 0);
-
-  // 2. Payment Method Breakdown
+  // 3. Payment Method Breakdown (Paystack vs Installments)
+  const paystackRevenue = orders.filter(o => o.paymentMethod === 'instant').reduce((sum, o) => sum + (o.amountPaid || 0), 0);
+  const installmentRevenue = orders.filter(o => o.paymentMethod === 'installment').reduce((sum, o) => sum + (o.amountPaid || 0), 0);
+  
   const paymentData = [
-    { name: 'Full Payment', value: orders.filter(o => o.paymentMethod === 'instant' || o.paymentMethod === 'bank').length },
-    { name: 'Installments', value: orders.filter(o => o.paymentMethod === 'installment').length },
+    { name: 'Instant (Paystack)', value: paystackRevenue },
+    { name: 'Installments', value: installmentRevenue },
   ].filter(d => d.value > 0);
 
-  // 3. Revenue by Category (Now accurate because API populates product)
+  // 4. Revenue by Product Category
   const revenueByCategory = {};
   orders.forEach(order => {
     order.items.forEach(item => {
-      // Check if product was populated successfully
       const category = item.product?.category || 'Other';
       const itemRevenue = item.price * (item.qty || 1);
       
@@ -73,6 +73,11 @@ export default function AdminDashboardPage() {
     name: key,
     revenue: revenueByCategory[key]
   })).sort((a, b) => b.revenue - a.revenue);
+
+  // 5. Order Status Breakdown
+  const paidOrders = orders.filter(o => o.paymentStatus === 'paid').length;
+  const pendingOrders = orders.filter(o => o.paymentStatus === 'pending_review').length;
+  const deliveredOrders = orders.filter(o => o.paymentStatus === 'delivered').length;
 
   if (loading) {
     return (
@@ -92,53 +97,49 @@ export default function AdminDashboardPage() {
         {/* Header */}
         <div style={{ marginBottom: '32px' }}>
           <h1 style={{ fontSize: '2rem', fontWeight: 800, letterSpacing: '-0.02em', margin: 0 }}>Store Analytics</h1>
-          <p style={{ color: 'var(--text-secondary)', marginTop: '8px' }}>Real-time insights into your sales and inventory.</p>
+          <p style={{ color: 'var(--text-secondary)', marginTop: '8px' }}>Real-time insights from your Paystack payments.</p>
         </div>
 
-        {/* Top Stats */}
+        {/* Top Stats - Real Paystack Data */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '20px', marginBottom: '40px' }}>
           
-          {/* Revenue */}
           <div style={statCardStyle}>
             <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(16,185,129,0.1)', color: 'var(--success)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.2rem' }}>
               <i className="fas fa-naira-sign"></i>
             </div>
             <div>
               <div style={{ fontSize: '1.4rem', fontWeight: 800 }}>₦{totalRevenue.toLocaleString()}</div>
-              <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Total Revenue (Paid)</div>
+              <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Total Revenue Received</div>
             </div>
           </div>
 
-          {/* Outstanding */}
           <div style={statCardStyle}>
             <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(245,158,11,0.1)', color: 'var(--warning)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.2rem' }}>
               <i className="fas fa-clock"></i>
             </div>
             <div>
               <div style={{ fontSize: '1.4rem', fontWeight: 800 }}>₦{totalOutstanding.toLocaleString()}</div>
-              <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Outstanding Balance</div>
+              <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Outstanding (Installments)</div>
             </div>
           </div>
 
-          {/* Orders */}
           <div style={statCardStyle}>
             <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(37,99,235,0.1)', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.2rem' }}>
-              <i className="fas fa-shopping-bag"></i>
+              <i className="fas fa-check-circle"></i>
             </div>
             <div>
-              <div style={{ fontSize: '1.4rem', fontWeight: 800 }}>{orders.length}</div>
-              <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Total Orders</div>
+              <div style={{ fontSize: '1.4rem', fontWeight: 800 }}>{paidOrders}</div>
+              <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Paid Orders</div>
             </div>
           </div>
 
-          {/* Items Sold */}
           <div style={statCardStyle}>
             <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(139,92,246,0.1)', color: '#8B5CF6', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.2rem' }}>
-              <i className="fas fa-box"></i>
+              <i className="fas fa-hourglass-half"></i>
             </div>
             <div>
-              <div style={{ fontSize: '1.4rem', fontWeight: 800 }}>{totalItemsSold}</div>
-              <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Items Sold</div>
+              <div style={{ fontSize: '1.4rem', fontWeight: 800 }}>{pendingOrders}</div>
+              <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Pending Review</div>
             </div>
           </div>
 
@@ -147,10 +148,10 @@ export default function AdminDashboardPage() {
         {/* Charts Section */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))', gap: '24px' }}>
           
-          {/* Payment Methods Chart */}
+          {/* Revenue by Payment Method */}
           <div style={chartCardStyle}>
             <h3 style={{ fontWeight: 700, fontSize: '1.1rem', marginBottom: '24px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <i className="fas fa-credit-card" style={{ color: 'var(--primary)' }}></i> Payment Methods
+              <i className="fas fa-credit-card" style={{ color: 'var(--primary)' }}></i> Revenue by Payment Method
             </h3>
             <div style={{ width: '100%', height: 300 }}>
               {paymentData.length > 0 ? (
@@ -160,6 +161,7 @@ export default function AdminDashboardPage() {
                       {paymentData.map((entry, index) => <Cell key={index} fill={COLORS[index % COLORS.length]} />)}
                     </Pie>
                     <Tooltip 
+                      formatter={(value) => `₦${value.toLocaleString()}`}
                       contentStyle={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)', borderRadius: '8px', color: 'var(--text)' }}
                       itemStyle={{ color: 'var(--text)' }}
                     />
@@ -172,10 +174,10 @@ export default function AdminDashboardPage() {
             </div>
           </div>
 
-          {/* Revenue by Category Chart */}
+          {/* Revenue by Category */}
           <div style={chartCardStyle}>
             <h3 style={{ fontWeight: 700, fontSize: '1.1rem', marginBottom: '24px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <i className="fas fa-chart-bar" style={{ color: 'var(--primary)' }}></i> Revenue by Category
+              <i className="fas fa-chart-bar" style={{ color: 'var(--primary)' }}></i> Revenue by Product Category
             </h3>
             <div style={{ width: '100%', height: 300 }}>
               {categoryRevenueData.length > 0 ? (
@@ -200,15 +202,6 @@ export default function AdminDashboardPage() {
 
         </div>
       </div>
-
-      {/* Mobile Responsiveness */}
-      <style jsx global>{`
-        @media (max-width: 768px) {
-          div[style*="grid-template-columns"] {
-            grid-template-columns: 1fr !important;
-          }
-        }
-      `}</style>
     </main>
   );
 }
