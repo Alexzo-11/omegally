@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useRouter } from 'next/navigation';
 import Navbar from '@/components/Navbar';
@@ -8,17 +8,20 @@ import Footer from '@/components/Footer';
 import Link from 'next/link';
 
 export default function ProfilePage() {
-  const { user, updateUserState, logout } = useAuth(); // Assuming updateUserState is exposed
+  const { user, logout } = useAuth();
   const router = useRouter();
   
   const [isEditing, setIsEditing] = useState(false);
-  const [formData, setFormData] = useState({
-    name: user?.name || '',
-    phone: user?.phone || '',
-    address: user?.address || '',
-  });
+  const [formData, setFormData] = useState({ name: '', phone: '', address: '' });
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
+
+  // Sync form data when user loads
+  useEffect(() => {
+    if (user) {
+      setFormData({ name: user.name || '', phone: user.phone || '', address: user.address || '' });
+    }
+  }, [user]);
 
   const handleChange = (e) => setFormData({ ...formData, [e.target.name]: e.target.value });
 
@@ -35,18 +38,18 @@ export default function ProfilePage() {
         body: JSON.stringify(formData),
       });
       
-      // Safely parse JSON
-      const contentType = res.headers.get('content-type');
-      if (!contentType || !contentType.includes('application/json')) {
-        throw new Error('Server error: Invalid response format');
-      }
-
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to update profile');
       
-      if (updateUserState) updateUserState(data.user);
       setMessage('Profile updated successfully!');
       setIsEditing(false);
+      
+      // ✅ Force the page to refresh data from the server
+      router.refresh(); 
+      
+      // ✅ Reload the window after a short delay to update the AuthContext globally
+      setTimeout(() => window.location.reload(), 500); 
+      
     } catch (err) {
       setMessage(`Error: ${err.message}`);
     } finally {
@@ -65,7 +68,6 @@ export default function ProfilePage() {
           
           <div style={{ background: 'var(--bg-elevated)', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border)', padding: '32px', boxShadow: 'var(--shadow-md)' }}>
             
-            {/* Status Message */}
             {message && (
               <div style={{ padding: '12px 16px', background: message.startsWith('Error') ? 'rgba(239,68,68,0.1)' : 'rgba(16,185,129,0.1)', color: message.startsWith('Error') ? 'var(--danger)' : 'var(--success)', borderRadius: '8px', marginBottom: '24px', fontWeight: 500 }}>
                 {message}
@@ -97,7 +99,6 @@ export default function ProfilePage() {
               </form>
             ) : (
               <div>
-                {/* Profile Info Grid */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', marginBottom: '32px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                     <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: 'rgba(37,99,235,0.1)', color: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><i className="fas fa-user"></i></div>
@@ -117,7 +118,6 @@ export default function ProfilePage() {
                   </div>
                 </div>
 
-                {/* Action Buttons: View and Edit */}
                 <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
                   <button onClick={() => router.push('/dashboard')} style={{ flex: 1, minWidth: '140px', padding: '14px', background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--text)', borderRadius: '8px', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
                     <i className="fas fa-eye"></i> View Dashboard
@@ -127,7 +127,6 @@ export default function ProfilePage() {
                   </button>
                 </div>
                 
-                {/* Logout Button */}
                 <button onClick={() => { logout(); router.push('/'); }} style={{ width: '100%', marginTop: '16px', padding: '14px', background: 'rgba(239,68,68,0.1)', color: 'var(--danger)', border: '1px solid rgba(239,68,68,0.2)', borderRadius: '8px', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
                   <i className="fas fa-sign-out-alt"></i> Logout
                 </button>

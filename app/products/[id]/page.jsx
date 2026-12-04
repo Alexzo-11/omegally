@@ -25,6 +25,10 @@ export default function ProductDetailPage() {
   const [adding, setAdding] = useState(false);
   const [activeMedia, setActiveMedia] = useState({ type: 'image', url: '' });
 
+  // ✅ NEW: Track selected size and color
+  const [selectedSize, setSelectedSize] = useState('');
+  const [selectedColor, setSelectedColor] = useState('');
+
   const isAdmin = user?.role === 'admin';
 
   useEffect(() => {
@@ -35,6 +39,9 @@ export default function ProductDetailPage() {
         if (data.images && data.images.length > 0) {
           setActiveMedia({ type: 'image', url: data.images[0] });
         }
+        // Auto-select the first available option
+        if (data.sizes && data.sizes.length > 0) setSelectedSize(data.sizes[0]);
+        if (data.colors && data.colors.length > 0) setSelectedColor(data.colors[0]);
       })
       .catch(() => router.push('/products'))
       .finally(() => setLoading(false));
@@ -82,10 +89,12 @@ export default function ProductDetailPage() {
     addToCart({
       id: product._id, 
       title: product.title, 
-      price: product.price,
+      price: product.discountPrice > 0 ? product.discountPrice : product.price, // Use discounted price if available
       image: product.images?.[0] || '', 
       qty: quantity,
-      deliveryFee: product.deliveryFee || 0 
+      deliveryFee: product.deliveryFee || 0,
+      size: selectedSize,   // ✅ PASS SIZE
+      color: selectedColor  // ✅ PASS COLOR
     });
     setTimeout(() => setAdding(false), 1000);
   };
@@ -99,6 +108,8 @@ export default function ProductDetailPage() {
   if (!product) return null;
 
   const isOutOfStock = product.stock <= 0;
+  const displayPrice = product.discountPrice > 0 ? product.discountPrice : product.price;
+  const hasDiscount = product.discountPrice > 0;
 
   return (
     <>
@@ -155,53 +166,82 @@ export default function ProductDetailPage() {
               
               <h1 style={{ fontSize: '2.5rem', fontWeight: 900, letterSpacing: '-0.03em', lineHeight: 1.1, marginBottom: '16px', color: 'var(--text)' }}>{product.title}</h1>
               
-              <div style={{ fontSize: '2.2rem', fontWeight: 900, color: 'var(--primary)', marginBottom: '32px' }}>₦{Number(product.price).toLocaleString()}</div>
+              {/* Price Block with Discount Logic */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '24px' }}>
+                {hasDiscount ? (
+                  <>
+                    <span style={{ fontSize: '2.2rem', fontWeight: 900, color: 'var(--primary)' }}>
+                      ₦{displayPrice.toLocaleString()}
+                    </span>
+                    <span style={{ fontSize: '1.2rem', color: 'var(--text-tertiary)', textDecoration: 'line-through' }}>
+                      ₦{product.price.toLocaleString()}
+                    </span>
+                    <span style={{ background: 'var(--danger)', color: '#fff', padding: '4px 8px', borderRadius: '4px', fontSize: '0.8rem', fontWeight: 700 }}>
+                      SALE
+                    </span>
+                  </>
+                ) : (
+                  <span style={{ fontSize: '2.2rem', fontWeight: 900, color: 'var(--primary)' }}>
+                    ₦{product.price.toLocaleString()}
+                  </span>
+                )}
+              </div>
 
-              <div style={{ marginBottom: '32px' }}>
+              <div style={{ marginBottom: '24px' }}>
                 {isOutOfStock ? (
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: 'var(--danger)', fontWeight: 600, background: 'rgba(239,68,68,0.1)', padding: '8px 16px', borderRadius: '8px' }}><i className="fas fa-times-circle"></i> Out of Stock</span>
                 ) : (
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', color: 'var(--success)', fontWeight: 600, background: 'rgba(16,185,129,0.1)', padding: '8px 16px', borderRadius: '8px' }}><i className="fas fa-check-circle"></i> In Stock ({product.stock} available)</span>
                 )}
               </div>
-              {/* Price Block with Discount Logic */}
-<div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
-  {product.discountPrice > 0 ? (
-    <>
-      <span style={{ fontSize: '2.2rem', fontWeight: 900, color: 'var(--primary)' }}>
-        ₦{product.discountPrice.toLocaleString()}
-      </span>
-      <span style={{ fontSize: '1.2rem', color: 'var(--text-tertiary)', textDecoration: 'line-through' }}>
-        ₦{product.price.toLocaleString()}
-      </span>
-      <span style={{ background: 'var(--danger)', color: '#fff', padding: '4px 8px', borderRadius: '4px', fontSize: '0.8rem', fontWeight: 700 }}>
-        SALE
-      </span>
-    </>
-  ) : (
-    <span style={{ fontSize: '2.2rem', fontWeight: 900, color: 'var(--primary)' }}>
-      ₦{product.price.toLocaleString()}
-    </span>
-  )}
-</div>
 
-{/* Size & Color Badges (Fixed for Arrays) */}
-{((product.sizes && product.sizes.length > 0) || (product.colors && product.colors.length > 0)) && (
-  <div style={{ display: 'flex', gap: '16px', marginBottom: '24px', flexWrap: 'wrap' }}>
-    {product.sizes && product.sizes.length > 0 && (
-      <div style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)', padding: '8px 16px', borderRadius: '8px' }}>
-        <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '2px' }}>Available Sizes</span>
-        <strong style={{ fontSize: '0.95rem' }}>{product.sizes.join(', ')}</strong>
-      </div>
-    )}
-    {product.colors && product.colors.length > 0 && (
-      <div style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border)', padding: '8px 16px', borderRadius: '8px' }}>
-        <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', display: 'block', marginBottom: '2px' }}>Available Colors</span>
-        <strong style={{ fontSize: '0.95rem' }}>{product.colors.join(', ')}</strong>
-      </div>
-    )}
-  </div>
-)}
+              {/* ✅ NEW: Interactive Size Selector */}
+              {product.sizes && product.sizes.length > 0 && (
+                <div style={{ marginBottom: '20px' }}>
+                  <h3 style={{ fontSize: '0.95rem', fontWeight: 700, marginBottom: '10px' }}>Select Size</h3>
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                    {product.sizes.map(size => (
+                      <button
+                        key={size}
+                        onClick={() => setSelectedSize(size)}
+                        style={{
+                          padding: '8px 16px', borderRadius: '8px', fontWeight: 600, fontSize: '0.9rem', cursor: 'pointer',
+                          border: selectedSize === size ? '2px solid var(--primary)' : '1px solid var(--border)',
+                          background: selectedSize === size ? 'rgba(37,99,235,0.05)' : 'var(--bg-elevated)',
+                          color: selectedSize === size ? 'var(--primary)' : 'var(--text)',
+                          transition: 'all 0.2s'
+                        }}
+                      >
+                        {size}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* ✅ NEW: Interactive Color Selector */}
+              {product.colors && product.colors.length > 0 && (
+                <div style={{ marginBottom: '24px' }}>
+                  <h3 style={{ fontSize: '0.95rem', fontWeight: 700, marginBottom: '10px' }}>Select Color</h3>
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                    {product.colors.map(color => (
+                      <button
+                        key={color}
+                        onClick={() => setSelectedColor(color)}
+                        style={{
+                          padding: '8px 16px', borderRadius: '8px', fontWeight: 600, fontSize: '0.9rem', cursor: 'pointer',
+                          border: selectedColor === color ? '2px solid var(--primary)' : '1px solid var(--border)',
+                          background: selectedColor === color ? 'rgba(37,99,235,0.05)' : 'var(--bg-elevated)',
+                          color: selectedColor === color ? 'var(--primary)' : 'var(--text)',
+                          transition: 'all 0.2s'
+                        }}
+                      >
+                        {color}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <div style={{ background: 'var(--bg-elevated)', padding: '24px', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border)', marginBottom: '32px' }}>
                 <h3 style={{ fontSize: '1.05rem', fontWeight: 700, marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}><i className="fas fa-align-left" style={{ color: 'var(--primary)' }}></i> Description</h3>
@@ -288,22 +328,22 @@ export default function ProductDetailPage() {
       <Footer />
 
       <style jsx global>{`
-  @media (max-width: 900px) {
-    .product-detail-grid { 
-      grid-template-columns: 1fr !important; 
-      gap: 24px !important; 
-    }
-    .product-detail-grid > div[style*="position: sticky"] { 
-      position: static !important; 
-    }
-  }
-  @media (max-width: 768px) {
-    h1 { font-size: 1.8rem !important; }
-    .product-detail-grid img { max-height: 350px !important; }
-    .product-detail-grid video { max-height: 350px !important; }
-    .product-detail-grid div[style*="font-size: 2.2rem"] { font-size: 1.8rem !important; }
-  }
-`}</style>
+        @media (max-width: 900px) {
+          .product-detail-grid { 
+            grid-template-columns: 1fr !important; 
+            gap: 24px !important; 
+          }
+          .product-detail-grid > div[style*="position: sticky"] { 
+            position: static !important; 
+          }
+        }
+        @media (max-width: 768px) {
+          h1 { font-size: 1.8rem !important; }
+          .product-detail-grid img { max-height: 350px !important; }
+          .product-detail-grid video { max-height: 350px !important; }
+          .product-detail-grid div[style*="font-size: 2.2rem"] { font-size: 1.8rem !important; }
+        }
+      `}</style>
     </>
   );
 }
