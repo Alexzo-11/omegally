@@ -5,38 +5,14 @@ import Product from '@/models/Product';
 export default async function sitemap() {
   const baseUrl = 'https://omegally.store';
 
-  // Static pages that always exist
+  // Static routes
   const staticRoutes = [
-    {
-      url: baseUrl,
-      lastModified: new Date(),
-      changeFrequency: 'daily',
-      priority: 1.0,
-    },
-    {
-      url: `${baseUrl}/products`,
-      lastModified: new Date(),
-      changeFrequency: 'daily',
-      priority: 0.9,
-    },
-    {
-      url: `${baseUrl}/login`,
-      lastModified: new Date(),
-      changeFrequency: 'monthly',
-      priority: 0.3,
-    },
-    {
-      url: `${baseUrl}/register`,
-      lastModified: new Date(),
-      changeFrequency: 'monthly',
-      priority: 0.3,
-    },
-    {
-      url: `${baseUrl}/policies`,
-      lastModified: new Date(),
-      changeFrequency: 'monthly',
-      priority: 0.4,
-    },
+    { url: baseUrl, lastModified: new Date(), changeFrequency: 'daily', priority: 1.0 },
+    { url: `${baseUrl}/products`, lastModified: new Date(), changeFrequency: 'daily', priority: 0.9 },
+    { url: `${baseUrl}/contact`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.5 },
+    { url: `${baseUrl}/policies`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.4 },
+    { url: `${baseUrl}/login`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.3 },
+    { url: `${baseUrl}/register`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.3 },
   ];
 
   // Dynamic product pages
@@ -44,7 +20,7 @@ export default async function sitemap() {
   try {
     await connectToDatabase();
     const products = await Product.find({}).select('_id updatedAt').lean();
-
+    
     productRoutes = products.map((product) => ({
       url: `${baseUrl}/products/${product._id}`,
       lastModified: product.updatedAt || new Date(),
@@ -53,7 +29,6 @@ export default async function sitemap() {
     }));
   } catch (error) {
     console.error('Sitemap: Failed to fetch products', error.message);
-    // If DB fails, still return static routes — a partial sitemap is better than none
   }
 
   return [...staticRoutes, ...productRoutes];
