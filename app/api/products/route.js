@@ -56,6 +56,7 @@ export async function POST(req) {
       sizes: Array.isArray(body.sizes) ? body.sizes : [],
       colors: Array.isArray(body.colors) ? body.colors : [],
       isFeatured: Boolean(body.isFeatured),
+       variants: Array.isArray(body.variants) ? body.variants : [], // ✅ SAVE VARIANTS
     });
 
     await product.save();

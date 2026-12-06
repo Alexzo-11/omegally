@@ -25,8 +25,8 @@ export default function ProductDetailPage() {
   const [adding, setAdding] = useState(false);
   const [activeMedia, setActiveMedia] = useState({ type: 'image', url: '' });
 
-  const [selectedSize, setSelectedSize] = useState('');
-  const [selectedColor, setSelectedColor] = useState('');
+  // ✅ NEW: Selected variant state
+  const [selectedVariant, setSelectedVariant] = useState(null);
 
   const isAdmin = user?.role === 'admin';
 
@@ -36,8 +36,9 @@ export default function ProductDetailPage() {
       .then((data) => {
         setProduct(data);
         if (data.images?.length > 0) setActiveMedia({ type: 'image', url: data.images[0] });
-        if (data.sizes?.length > 0) setSelectedSize(data.sizes[0]);
-        if (data.colors?.length > 0) setSelectedColor(data.colors[0]);
+        
+        // Auto-select the first variant if they exist
+        if (data.variants?.length > 0) setSelectedVariant(data.variants[0]);
       })
       .catch(() => router.push('/products'))
       .finally(() => setLoading(false));
@@ -80,16 +81,22 @@ export default function ProductDetailPage() {
       alert('Please login to add items to cart');
       return router.push('/login');
     }
+    
+    // ✅ Determine the correct price and variant details
+    const finalPrice = selectedVariant 
+      ? selectedVariant.price 
+      : (product.discountPrice > 0 ? product.discountPrice : product.price);
+    
     setAdding(true);
     addToCart({
       id: product._id, 
       title: product.title, 
-      price: product.discountPrice > 0 ? product.discountPrice : product.price,
+      price: finalPrice,
       image: product.images?.[0] || '', 
       qty: quantity,
       deliveryFee: product.deliveryFee || 0,
-      size: selectedSize,
-      color: selectedColor
+      size: selectedVariant?.size || '',
+      color: selectedVariant?.color || ''
     });
     setTimeout(() => setAdding(false), 1000);
   };
@@ -102,9 +109,16 @@ export default function ProductDetailPage() {
   
   if (!product) return null;
 
-  const isOutOfStock = product.stock <= 0;
-  const displayPrice = product.discountPrice > 0 ? product.discountPrice : product.price;
-  const hasDiscount = product.discountPrice > 0;
+  // ✅ Calculate display price based on selected variant
+  const displayPrice = selectedVariant 
+    ? selectedVariant.price 
+    : (product.discountPrice > 0 ? product.discountPrice : product.price);
+  
+  const hasDiscount = !selectedVariant && product.discountPrice > 0;
+  
+  // ✅ Stock logic: use variant stock if available, else product stock
+  const currentStock = selectedVariant ? selectedVariant.stock : product.stock;
+  const isOutOfStock = currentStock <= 0;
 
   return (
     <>
@@ -195,56 +209,54 @@ export default function ProductDetailPage() {
                 {isOutOfStock ? (
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: 'var(--danger)', fontWeight: 600, background: 'rgba(239,68,68,0.1)', padding: '6px 12px', borderRadius: '8px', fontSize: '0.85rem' }}><i className="fas fa-times-circle"></i> Out of Stock</span>
                 ) : (
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: 'var(--success)', fontWeight: 600, background: 'rgba(16,185,129,0.1)', padding: '6px 12px', borderRadius: '8px', fontSize: '0.85rem' }}><i className="fas fa-check-circle"></i> In Stock ({product.stock})</span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: 'var(--success)', fontWeight: 600, background: 'rgba(16,185,129,0.1)', padding: '6px 12px', borderRadius: '8px', fontSize: '0.85rem' }}><i className="fas fa-check-circle"></i> In Stock ({currentStock})</span>
                 )}
               </div>
 
-              {/* Size Selector */}
-              {product.sizes?.length > 0 && (
-                <div style={{ marginBottom: '20px' }}>
-                  <h3 style={{ fontSize: '0.9rem', fontWeight: 700, marginBottom: '10px' }}>Select Size</h3>
+              {/* ✅ Variants Selector (if they exist) */}
+              {product.variants?.length > 0 && (
+                <div style={{ marginBottom: '24px' }}>
+                  <h3 style={{ fontSize: '0.9rem', fontWeight: 700, marginBottom: '10px' }}>Select Size & Color</h3>
                   <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                    {product.sizes.map(size => (
+                    {product.variants.map((v, i) => (
                       <button
-                        key={size}
-                        onClick={() => setSelectedSize(size)}
+                        key={i}
+                        onClick={() => setSelectedVariant(v)}
                         style={{
-                          padding: '10px 18px', borderRadius: '8px', fontWeight: 600, fontSize: '0.9rem', cursor: 'pointer',
-                          border: selectedSize === size ? '2px solid var(--primary)' : '1px solid var(--border)',
-                          background: selectedSize === size ? 'rgba(37,99,235,0.08)' : 'var(--bg-elevated)',
-                          color: selectedSize === size ? 'var(--primary)' : 'var(--text)',
+                          padding: '10px 16px', borderRadius: '8px', fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer',
+                          border: selectedVariant?._id === v._id ? '2px solid var(--primary)' : '1px solid var(--border)',
+                          background: selectedVariant?._id === v._id ? 'rgba(37,99,235,0.08)' : 'var(--bg-elevated)',
+                          color: selectedVariant?._id === v._id ? 'var(--primary)' : 'var(--text)',
                           transition: 'all 0.2s'
                         }}
                       >
-                        {size}
+                        {v.size} / {v.color} — ₦{v.price.toLocaleString()}
                       </button>
                     ))}
                   </div>
                 </div>
               )}
 
-              {/* Color Selector */}
-              {product.colors?.length > 0 && (
-                <div style={{ marginBottom: '24px' }}>
-                  <h3 style={{ fontSize: '0.9rem', fontWeight: 700, marginBottom: '10px' }}>Select Color</h3>
-                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                    {product.colors.map(color => (
-                      <button
-                        key={color}
-                        onClick={() => setSelectedColor(color)}
-                        style={{
-                          padding: '10px 18px', borderRadius: '8px', fontWeight: 600, fontSize: '0.9rem', cursor: 'pointer',
-                          border: selectedColor === color ? '2px solid var(--primary)' : '1px solid var(--border)',
-                          background: selectedColor === color ? 'rgba(37,99,235,0.08)' : 'var(--bg-elevated)',
-                          color: selectedColor === color ? 'var(--primary)' : 'var(--text)',
-                          transition: 'all 0.2s'
-                        }}
-                      >
-                        {color}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+              {/* Fallback: Show separate sizes/colors if no variants */}
+              {(!product.variants || product.variants.length === 0) && (
+                <>
+                  {product.sizes?.length > 0 && (
+                    <div style={{ marginBottom: '20px' }}>
+                      <h3 style={{ fontSize: '0.9rem', fontWeight: 700, marginBottom: '10px' }}>Available Sizes</h3>
+                      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                        {product.sizes.map(size => <span key={size} style={{ padding: '6px 12px', background: 'var(--bg-elevated)', border: '1px solid var(--border)', borderRadius: '6px', fontSize: '0.8rem' }}>{size}</span>)}
+                      </div>
+                    </div>
+                  )}
+                  {product.colors?.length > 0 && (
+                    <div style={{ marginBottom: '24px' }}>
+                      <h3 style={{ fontSize: '0.9rem', fontWeight: 700, marginBottom: '10px' }}>Available Colors</h3>
+                      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                        {product.colors.map(color => <span key={color} style={{ padding: '6px 12px', background: 'var(--bg-elevated)', border: '1px solid var(--border)', borderRadius: '6px', fontSize: '0.8rem' }}>{color}</span>)}
+                      </div>
+                    </div>
+                  )}
+                </>
               )}
 
               {/* Description */}
@@ -261,7 +273,7 @@ export default function ProductDetailPage() {
                   <div style={{ display: 'flex', alignItems: 'center', border: '1px solid var(--border)', borderRadius: '10px', overflow: 'hidden', height: '52px', background: 'var(--bg-elevated)' }}>
                     <button onClick={() => setQuantity(Math.max(1, quantity - 1))} style={{ width: '44px', height: '100%', border: 'none', background: 'transparent', fontSize: '1.1rem', cursor: quantity <= 1 ? 'not-allowed' : 'pointer' }} disabled={quantity <= 1}>−</button>
                     <span style={{ width: '44px', textAlign: 'center', fontWeight: 700, fontSize: '1rem' }}>{quantity}</span>
-                    <button onClick={() => setQuantity(Math.min(product.stock, quantity + 1))} style={{ width: '44px', height: '100%', border: 'none', background: 'transparent', fontSize: '1.1rem', cursor: quantity >= product.stock ? 'not-allowed' : 'pointer' }} disabled={quantity >= product.stock}>+</button>
+                    <button onClick={() => setQuantity(Math.min(currentStock, quantity + 1))} style={{ width: '44px', height: '100%', border: 'none', background: 'transparent', fontSize: '1.1rem', cursor: quantity >= currentStock ? 'not-allowed' : 'pointer' }} disabled={quantity >= currentStock}>+</button>
                   </div>
                   <button onClick={handleAddToCart} disabled={isOutOfStock || adding} className="btn-primary" style={{ flex: 1, minWidth: '180px', height: '52px', borderRadius: '10px', justifyContent: 'center', fontSize: '1rem' }}>
                     {adding ? <><i className="fas fa-check"></i> Added!</> : isOutOfStock ? 'Out of Stock' : <><i className="fas fa-shopping-cart"></i> Add to Cart</>}

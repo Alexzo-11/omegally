@@ -19,10 +19,18 @@ export default function ProductCard({ product }) {
     return false;
   });
 
+  const hasVariants = product.variants && product.variants.length > 0;
+  
+  // ✅ Calculate display price
+  const displayPrice = hasVariants 
+    ? Math.min(...product.variants.map(v => v.price)) 
+    : (product.discountPrice > 0 ? product.discountPrice : product.price);
+  
+  const hasDiscount = !hasVariants && product.discountPrice > 0;
+  const currentStock = hasVariants ? product.variants.reduce((sum, v) => sum + v.stock, 0) : product.stock;
+
   const sizes = Array.isArray(product.sizes) ? product.sizes : [];
   const colors = Array.isArray(product.colors) ? product.colors : [];
-  const displayPrice = product.discountPrice > 0 ? product.discountPrice : product.price;
-  const hasDiscount = product.discountPrice > 0;
 
   const handleWishlist = (e) => {
     e.preventDefault();
@@ -45,6 +53,12 @@ export default function ProductCard({ product }) {
       alert('Please login to add items to cart');
       return router.push('/login');
     }
+    
+    // If it has variants, redirect to product page to choose
+    if (hasVariants) {
+      return router.push(`/products/${product._id}`);
+    }
+    
     addToCart({
       id: product._id,
       title: product.title,
@@ -73,7 +87,7 @@ export default function ProductCard({ product }) {
               SALE
             </span>
           )}
-          {product.stock <= 0 && (
+          {currentStock <= 0 && (
             <span style={{ position: 'absolute', top: '8px', left: '8px', background: '#000', color: '#fff', padding: '3px 8px', borderRadius: '100px', fontSize: '0.65rem', fontWeight: 700 }}>
               OUT OF STOCK
             </span>
@@ -102,15 +116,18 @@ export default function ProductCard({ product }) {
             {product.title}
           </h3>
           
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px' }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', marginBottom: '6px' }}>
+            {hasVariants && (
+              <span style={{ fontSize: '0.6rem', color: 'var(--text-secondary)' }}>From</span>
+            )}
             <span style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--primary)' }}>₦{displayPrice.toLocaleString()}</span>
             {hasDiscount && (
               <span style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)', textDecoration: 'line-through' }}>₦{product.price.toLocaleString()}</span>
             )}
           </div>
 
-          {/* Size & Color Chips */}
-          {(sizes.length > 0 || colors.length > 0) && (
+          {/* Size & Color Chips (only if no variants) */}
+          {!hasVariants && (sizes.length > 0 || colors.length > 0) && (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '4px' }}>
               {sizes.slice(0, 2).map(s => (
                 <span key={s} style={{ fontSize: '0.65rem', padding: '2px 6px', borderRadius: '4px', background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--text-secondary)' }}>{s}</span>
@@ -128,19 +145,19 @@ export default function ProductCard({ product }) {
       <div style={{ padding: '0 10px 10px' }}>
         <button 
           onClick={handleAddToCart}
-          disabled={product.stock <= 0}
+          disabled={currentStock <= 0}
           style={{ 
             width: '100%', padding: '8px', borderRadius: '8px',
-            background: product.stock <= 0 ? 'var(--border)' : 'var(--primary)',
-            color: product.stock <= 0 ? 'var(--text-tertiary)' : '#fff',
+            background: currentStock <= 0 ? 'var(--border)' : 'var(--primary)',
+            color: currentStock <= 0 ? 'var(--text-tertiary)' : '#fff',
             border: 'none', fontWeight: 600, fontSize: '0.8rem',
-            cursor: product.stock <= 0 ? 'not-allowed' : 'pointer',
+            cursor: currentStock <= 0 ? 'not-allowed' : 'pointer',
             display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px',
             transition: 'all 0.2s'
           }}
         >
           <i className="fas fa-shopping-cart"></i>
-          {product.stock <= 0 ? 'Out of Stock' : 'Add'}
+          {currentStock <= 0 ? 'Out of Stock' : (hasVariants ? 'Select Options' : 'Add')}
         </button>
       </div>
     </div>
