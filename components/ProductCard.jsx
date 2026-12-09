@@ -21,13 +21,15 @@ export default function ProductCard({ product }) {
 
   const hasVariants = product.variants && product.variants.length > 0;
   
-  // ✅ Calculate display price
   const displayPrice = hasVariants 
     ? Math.min(...product.variants.map(v => v.price)) 
     : (product.discountPrice > 0 ? product.discountPrice : product.price);
   
   const hasDiscount = !hasVariants && product.discountPrice > 0;
-  const currentStock = hasVariants ? product.variants.reduce((sum, v) => sum + v.stock, 0) : product.stock;
+  
+  const currentStock = hasVariants 
+    ? product.variants.reduce((sum, v) => sum + (v.stock || 0), 0) 
+    : product.stock;
 
   const sizes = Array.isArray(product.sizes) ? product.sizes : [];
   const colors = Array.isArray(product.colors) ? product.colors : [];
@@ -54,19 +56,26 @@ export default function ProductCard({ product }) {
       return router.push('/login');
     }
     
-    // If it has variants, redirect to product page to choose
+    // ✅ AUTO-SELECT THE CHEAPEST VARIANT (if any)
+    let finalPrice = displayPrice;
+    let finalSize = '';
+    let finalColor = '';
+
     if (hasVariants) {
-      return router.push(`/products/${product._id}`);
+      const cheapest = product.variants.reduce((min, v) => v.price < min.price ? v : min, product.variants[0]);
+      finalPrice = cheapest.price;
+      finalSize = cheapest.size;
+      finalColor = cheapest.color;
     }
     
     addToCart({
       id: product._id,
       title: product.title,
-      price: displayPrice,
+      price: finalPrice,
       image: product.images?.[0] || '',
       qty: 1,
-      size: '',
-      color: '',
+      size: finalSize,
+      color: finalColor,
       deliveryFee: product.deliveryFee || 0,
     });
   };
@@ -141,7 +150,7 @@ export default function ProductCard({ product }) {
         </div>
       </Link>
 
-      {/* Add to Cart Icon Button */}
+      {/* Add to Cart Icon Button — Always "Add" */}
       <div style={{ padding: '0 10px 10px' }}>
         <button 
           onClick={handleAddToCart}
@@ -157,7 +166,7 @@ export default function ProductCard({ product }) {
           }}
         >
           <i className="fas fa-shopping-cart"></i>
-          {currentStock <= 0 ? 'Out of Stock' : (hasVariants ? 'Select Options' : 'Add')}
+          {currentStock <= 0 ? 'Out of Stock' : 'Add'}
         </button>
       </div>
     </div>

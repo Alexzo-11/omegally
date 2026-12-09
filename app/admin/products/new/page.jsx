@@ -4,12 +4,7 @@ import { useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 
-const CATEGORIES = [
-  'Fashion', 'Electronics', 'Phones & Tablets', 'Computers & Laptops', 
-  'Home & Kitchen', 'Health & Beauty', 'Sports & Outdoors', 'Toys & Games', 
-  'Baby & Kids', 'Books & Stationery', 'Automotive', 'Groceries', 
-  'Jewelry', 'Shoes & Bags', 'Other'
-];
+const CATEGORIES = ['Fashion', 'Electronics', 'Phones & Tablets', 'Computers & Laptops', 'Home & Kitchen', 'Health & Beauty', 'Sports & Outdoors', 'Toys & Games', 'Baby & Kids', 'Books & Stationery', 'Automotive', 'Groceries', 'Jewelry', 'Shoes & Bags', 'Other'];
 
 const inputStyle = { width: '100%', padding: '10px', borderRadius: '8px', border: '1.5px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', fontSize: '0.9rem', outline: 'none' };
 const labelStyle = { display: 'block', fontWeight: 600, marginBottom: '6px', fontSize: '0.85rem', color: 'var(--text)' };
@@ -30,19 +25,13 @@ export default function NewProductPage() {
 
   const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
-  const handleAddVariant = () => {
-    setVariants([...variants, { size: '', color: '', price: '', stock: '' }]);
-  };
-
+  const handleAddVariant = () => setVariants([...variants, { size: '', color: '', price: '', stock: '' }]);
   const handleVariantChange = (index, field, value) => {
     const updated = [...variants];
     updated[index][field] = value;
     setVariants(updated);
   };
-
-  const handleRemoveVariant = (index) => {
-    setVariants(variants.filter((_, i) => i !== index));
-  };
+  const handleRemoveVariant = (index) => setVariants(variants.filter((_, i) => i !== index));
 
   const handleImageUpload = async (e) => {
     const files = Array.from(e.target.files);
@@ -71,9 +60,8 @@ export default function NewProductPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (images.length === 0) return setError('Please upload at least 1 image');
-    
-    const hasVariants = variants.length > 0;
-    if (!hasVariants && !form.price) return setError('Enter a main price or add variants');
+    // ✅ Main price is always required
+    if (!form.price) return setError('Main price is required');
 
     setLoading(true);
     setError('');
@@ -84,10 +72,10 @@ export default function NewProductPage() {
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({
           ...form,
-          price: hasVariants ? 0 : parseFloat(form.price),
+          price: parseFloat(form.price),
           discountPrice: form.discountPrice ? parseFloat(form.discountPrice) : 0,
           deliveryFee: form.deliveryFee ? parseFloat(form.deliveryFee) : 0,
-          stock: hasVariants ? 0 : parseInt(form.stock) || 0,
+          stock: parseInt(form.stock) || 0,
           images: images,
           isFeatured: form.isFeatured,
           variants: variants.map(v => ({
@@ -135,9 +123,7 @@ export default function NewProductPage() {
                 </div>
               ))}
               {images.length < 5 && (
-                <button type="button" onClick={() => fileInputRef.current?.click()} style={{ width: '72px', height: '72px', borderRadius: '8px', border: '2px dashed var(--border)', background: 'var(--bg)', cursor: 'pointer' }}>
-                  <i className="fas fa-plus"></i>
-                </button>
+                <button type="button" onClick={() => fileInputRef.current?.click()} style={{ width: '72px', height: '72px', borderRadius: '8px', border: '2px dashed var(--border)', background: 'var(--bg)', cursor: 'pointer' }}><i className="fas fa-plus"></i></button>
               )}
             </div>
             <input ref={fileInputRef} type="file" multiple accept="image/*" onChange={handleImageUpload} style={{ display: 'none' }} />
@@ -145,17 +131,15 @@ export default function NewProductPage() {
 
           {/* Title & Brand */}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '20px' }}>
-            <div><label style={labelStyle}>Product Title *</label><input name="title" value={form.title} onChange={handleChange} required style={inputStyle} /></div>
+            <div><label style={labelStyle}>Title *</label><input name="title" value={form.title} onChange={handleChange} required style={inputStyle} /></div>
             <div><label style={labelStyle}>Brand</label><input name="brand" value={form.brand} onChange={handleChange} style={inputStyle} /></div>
           </div>
 
-          {/* Description */}
           <div style={{ marginBottom: '20px' }}>
             <label style={labelStyle}>Description</label>
             <textarea name="description" rows="3" value={form.description} onChange={handleChange} style={{ ...inputStyle, resize: 'vertical' }} />
           </div>
 
-          {/* Category */}
           <div style={{ marginBottom: '24px' }}>
             <label style={labelStyle}>Category *</label>
             <select name="category" value={form.category} onChange={handleChange} style={{ ...inputStyle, cursor: 'pointer' }}>
@@ -163,12 +147,20 @@ export default function NewProductPage() {
             </select>
           </div>
 
-          {/* VARIANTS SECTION */}
+          {/* ✅ Main Pricing (always required) */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '16px', marginBottom: '24px' }}>
+            <div><label style={labelStyle}>Main Price (₦) *</label><input name="price" type="number" value={form.price} onChange={handleChange} required style={inputStyle} /></div>
+            <div><label style={labelStyle}>Discount (₦)</label><input name="discountPrice" type="number" value={form.discountPrice} onChange={handleChange} style={inputStyle} /></div>
+            <div><label style={labelStyle}>Delivery Fee (₦)</label><input name="deliveryFee" type="number" value={form.deliveryFee} onChange={handleChange} style={inputStyle} /></div>
+            <div><label style={labelStyle}>Stock *</label><input name="stock" type="number" value={form.stock} onChange={handleChange} style={inputStyle} /></div>
+          </div>
+
+          {/* ✅ Variants Section (Optional) */}
           <div style={{ background: 'var(--bg)', padding: '20px', borderRadius: '12px', border: '1px solid var(--border)', marginBottom: '24px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
               <div>
                 <h3 style={{ fontSize: '1rem', fontWeight: 700, margin: 0 }}>Product Variants (Optional)</h3>
-                <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: '4px 0 0' }}>Add sizes & colors with individual prices.</p>
+                <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', margin: '4px 0 0' }}>If added, these override the main price when selected.</p>
               </div>
               <button type="button" onClick={handleAddVariant} style={{ padding: '8px 16px', background: 'var(--primary)', color: '#fff', border: 'none', borderRadius: '8px', fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer' }}>
                 <i className="fas fa-plus"></i> Add Variant
@@ -176,43 +168,22 @@ export default function NewProductPage() {
             </div>
 
             {variants.length === 0 ? (
-              <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>No variants yet. Use the main price below.</p>
+              <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>No variants yet.</p>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 {variants.map((v, i) => (
                   <div key={i} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr auto', gap: '8px', alignItems: 'center' }}>
-                    <input placeholder="Size (e.g. M)" value={v.size} onChange={(e) => handleVariantChange(i, 'size', e.target.value)} style={inputStyle} required />
-                    <input placeholder="Color (e.g. Red)" value={v.color} onChange={(e) => handleVariantChange(i, 'color', e.target.value)} style={inputStyle} required />
+                    <input placeholder="Size" value={v.size} onChange={(e) => handleVariantChange(i, 'size', e.target.value)} style={inputStyle} required />
+                    <input placeholder="Color" value={v.color} onChange={(e) => handleVariantChange(i, 'color', e.target.value)} style={inputStyle} required />
                     <input type="number" placeholder="Price (₦)" value={v.price} onChange={(e) => handleVariantChange(i, 'price', e.target.value)} style={inputStyle} required />
                     <input type="number" placeholder="Stock" value={v.stock} onChange={(e) => handleVariantChange(i, 'stock', e.target.value)} style={inputStyle} required />
-                    <button type="button" onClick={() => handleRemoveVariant(i)} style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--danger)', border: 'none', width: '36px', height: '36px', borderRadius: '8px', cursor: 'pointer' }}>
-                      <i className="fas fa-trash"></i>
-                    </button>
+                    <button type="button" onClick={() => handleRemoveVariant(i)} style={{ background: 'rgba(239,68,68,0.1)', color: 'var(--danger)', border: 'none', width: '36px', height: '36px', borderRadius: '8px', cursor: 'pointer' }}><i className="fas fa-trash"></i></button>
                   </div>
                 ))}
               </div>
             )}
           </div>
 
-          {/* Base Price (only when no variants) */}
-          {variants.length === 0 && (
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '16px', marginBottom: '24px' }}>
-              <div><label style={labelStyle}>Main Price (₦) *</label><input name="price" type="number" value={form.price} onChange={handleChange} required style={inputStyle} /></div>
-              <div><label style={labelStyle}>Discount (₦)</label><input name="discountPrice" type="number" value={form.discountPrice} onChange={handleChange} style={inputStyle} /></div>
-              <div><label style={labelStyle}>Delivery Fee (₦)</label><input name="deliveryFee" type="number" value={form.deliveryFee} onChange={handleChange} style={inputStyle} /></div>
-              <div><label style={labelStyle}>Stock *</label><input name="stock" type="number" value={form.stock} onChange={handleChange} required style={inputStyle} /></div>
-            </div>
-          )}
-
-          {/* Delivery fee (always shown if variants) */}
-          {variants.length > 0 && (
-            <div style={{ marginBottom: '24px' }}>
-              <label style={labelStyle}>Delivery Fee (₦)</label>
-              <input name="deliveryFee" type="number" value={form.deliveryFee} onChange={handleChange} style={inputStyle} />
-            </div>
-          )}
-
-          {/* Feature toggle */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '16px', background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', marginBottom: '24px' }}>
             <input type="checkbox" id="isFeatured" checked={form.isFeatured} onChange={(e) => setForm({ ...form, isFeatured: e.target.checked })} style={{ width: '20px', height: '20px', accentColor: 'var(--primary)', cursor: 'pointer' }} />
             <label htmlFor="isFeatured" style={{ fontWeight: 700, cursor: 'pointer' }}>Feature this product on the homepage</label>
