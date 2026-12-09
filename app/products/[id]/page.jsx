@@ -25,8 +25,9 @@ export default function ProductDetailPage() {
   const [adding, setAdding] = useState(false);
   const [activeMedia, setActiveMedia] = useState({ type: 'image', url: '' });
 
-  // ✅ NEW: Selected variant state
-  const [selectedVariant, setSelectedVariant] = useState(null);
+  // ✅ Separated selectors (AliExpress style)
+  const [selectedColor, setSelectedColor] = useState('');
+  const [selectedSize, setSelectedSize] = useState('');
 
   const isAdmin = user?.role === 'admin';
 
@@ -37,8 +38,11 @@ export default function ProductDetailPage() {
         setProduct(data);
         if (data.images?.length > 0) setActiveMedia({ type: 'image', url: data.images[0] });
         
-        // Auto-select the first variant if they exist
-        if (data.variants?.length > 0) setSelectedVariant(data.variants[0]);
+        // Auto-select first variant combination
+        if (data.variants?.length > 0) {
+          setSelectedColor(data.variants[0].color);
+          setSelectedSize(data.variants[0].size);
+        }
       })
       .catch(() => router.push('/products'))
       .finally(() => setLoading(false));
@@ -51,6 +55,27 @@ export default function ProductDetailPage() {
       .then(data => setReviews(data.reviews || []))
       .catch(console.error);
   }, [id]);
+
+  // ✅ Find current variant based on both selections
+  const currentVariant = product?.variants?.find(
+    v => v.color === selectedColor && v.size === selectedSize
+  );
+
+  // ✅ Extract unique colors & sizes from variants
+  const uniqueColors = [...new Set(product?.variants?.map(v => v.color) || [])];
+  const uniqueSizes = [...new Set(product?.variants?.map(v => v.size) || [])];
+
+  // ✅ Dynamic price & stock
+  const displayPrice = currentVariant 
+    ? currentVariant.price 
+    : (product?.discountPrice > 0 ? product.discountPrice : product?.price || 0);
+  
+  const currentStock = currentVariant 
+    ? currentVariant.stock 
+    : (product?.stock || 0);
+  
+  const hasDiscount = !currentVariant && product?.discountPrice > 0;
+  const isOutOfStock = currentStock <= 0;
 
   const handleSubmitReview = async (e) => {
     e.preventDefault();
@@ -81,22 +106,21 @@ export default function ProductDetailPage() {
       alert('Please login to add items to cart');
       return router.push('/login');
     }
-    
-    // ✅ Determine the correct price and variant details
-    const finalPrice = selectedVariant 
-      ? selectedVariant.price 
-      : (product.discountPrice > 0 ? product.discountPrice : product.price);
+
+    if (product?.variants?.length > 0 && (!selectedColor || !selectedSize)) {
+      return alert('Please select a color and size first');
+    }
     
     setAdding(true);
     addToCart({
       id: product._id, 
       title: product.title, 
-      price: finalPrice,
+      price: displayPrice,
       image: product.images?.[0] || '', 
       qty: quantity,
       deliveryFee: product.deliveryFee || 0,
-      size: selectedVariant?.size || '',
-      color: selectedVariant?.color || ''
+      size: selectedSize,
+      color: selectedColor
     });
     setTimeout(() => setAdding(false), 1000);
   };
@@ -108,17 +132,6 @@ export default function ProductDetailPage() {
   );
   
   if (!product) return null;
-
-  // ✅ Calculate display price based on selected variant
-  const displayPrice = selectedVariant 
-    ? selectedVariant.price 
-    : (product.discountPrice > 0 ? product.discountPrice : product.price);
-  
-  const hasDiscount = !selectedVariant && product.discountPrice > 0;
-  
-  // ✅ Stock logic: use variant stock if available, else product stock
-  const currentStock = selectedVariant ? selectedVariant.stock : product.stock;
-  const isOutOfStock = currentStock <= 0;
 
   return (
     <>
@@ -151,7 +164,6 @@ export default function ProductDetailPage() {
                 )}
               </div>
 
-              {/* Thumbnails */}
               <div style={{ display: 'flex', gap: '8px', overflowX: 'auto', paddingBottom: '4px' }}>
                 {product.images?.map((img, i) => (
                   <button 
@@ -193,7 +205,7 @@ export default function ProductDetailPage() {
               
               <h1 style={{ fontSize: '2rem', fontWeight: 800, letterSpacing: '-0.02em', lineHeight: 1.2, marginBottom: '16px', color: 'var(--text)' }}>{product.title}</h1>
 
-              {/* Price */}
+              {/* Price Display */}
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
                 <span style={{ fontSize: '2rem', fontWeight: 900, color: 'var(--primary)' }}>₦{displayPrice.toLocaleString()}</span>
                 {hasDiscount && (
@@ -213,50 +225,63 @@ export default function ProductDetailPage() {
                 )}
               </div>
 
-              {/* ✅ Variants Selector (if they exist) */}
-              {product.variants?.length > 0 && (
+              {/* ✅ COLOR SELECTOR (AliExpress Style) */}
+              {uniqueColors.length > 0 && (
                 <div style={{ marginBottom: '24px' }}>
-                  <h3 style={{ fontSize: '0.9rem', fontWeight: 700, marginBottom: '10px' }}>Select Size & Color</h3>
-                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                    {product.variants.map((v, i) => (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
+                    <h3 style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Color:</h3>
+                    <span style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text)' }}>{selectedColor}</span>
+                  </div>
+                  <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                    {uniqueColors.map(color => (
                       <button
-                        key={i}
-                        onClick={() => setSelectedVariant(v)}
+                        key={color}
+                        onClick={() => setSelectedColor(color)}
                         style={{
-                          padding: '10px 16px', borderRadius: '8px', fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer',
-                          border: selectedVariant?._id === v._id ? '2px solid var(--primary)' : '1px solid var(--border)',
-                          background: selectedVariant?._id === v._id ? 'rgba(37,99,235,0.08)' : 'var(--bg-elevated)',
-                          color: selectedVariant?._id === v._id ? 'var(--primary)' : 'var(--text)',
-                          transition: 'all 0.2s'
+                          padding: '8px 16px', borderRadius: '100px', fontWeight: 600, fontSize: '0.85rem', cursor: 'pointer',
+                          border: selectedColor === color ? '2px solid var(--primary)' : '1px solid var(--border)',
+                          background: selectedColor === color ? 'rgba(37,99,235,0.08)' : 'var(--bg-elevated)',
+                          color: selectedColor === color ? 'var(--primary)' : 'var(--text)',
+                          position: 'relative'
                         }}
                       >
-                        {v.size} / {v.color} — ₦{v.price.toLocaleString()}
+                        {color}
+                        {selectedColor === color && (
+                          <span style={{ position: 'absolute', bottom: '-4px', right: '-4px', background: 'var(--primary)', color: '#fff', width: '14px', height: '14px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.5rem' }}>
+                            <i className="fas fa-check"></i>
+                          </span>
+                        )}
                       </button>
                     ))}
                   </div>
                 </div>
               )}
 
-              {/* Fallback: Show separate sizes/colors if no variants */}
-              {(!product.variants || product.variants.length === 0) && (
-                <>
-                  {product.sizes?.length > 0 && (
-                    <div style={{ marginBottom: '20px' }}>
-                      <h3 style={{ fontSize: '0.9rem', fontWeight: 700, marginBottom: '10px' }}>Available Sizes</h3>
-                      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                        {product.sizes.map(size => <span key={size} style={{ padding: '6px 12px', background: 'var(--bg-elevated)', border: '1px solid var(--border)', borderRadius: '6px', fontSize: '0.8rem' }}>{size}</span>)}
-                      </div>
-                    </div>
-                  )}
-                  {product.colors?.length > 0 && (
-                    <div style={{ marginBottom: '24px' }}>
-                      <h3 style={{ fontSize: '0.9rem', fontWeight: 700, marginBottom: '10px' }}>Available Colors</h3>
-                      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                        {product.colors.map(color => <span key={color} style={{ padding: '6px 12px', background: 'var(--bg-elevated)', border: '1px solid var(--border)', borderRadius: '6px', fontSize: '0.8rem' }}>{color}</span>)}
-                      </div>
-                    </div>
-                  )}
-                </>
+              {/* ✅ SIZE SELECTOR (AliExpress Style) */}
+              {uniqueSizes.length > 0 && (
+                <div style={{ marginBottom: '24px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
+                    <h3 style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Size:</h3>
+                    <span style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text)' }}>{selectedSize}</span>
+                  </div>
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                    {uniqueSizes.map(size => (
+                      <button
+                        key={size}
+                        onClick={() => setSelectedSize(size)}
+                        style={{
+                          padding: '10px 20px', borderRadius: '8px', fontWeight: 600, fontSize: '0.9rem', cursor: 'pointer',
+                          border: selectedSize === size ? '2px solid var(--primary)' : '1px solid var(--border)',
+                          background: selectedSize === size ? 'rgba(37,99,235,0.08)' : 'var(--bg-elevated)',
+                          color: selectedSize === size ? 'var(--primary)' : 'var(--text)',
+                          minWidth: '60px'
+                        }}
+                      >
+                        {size}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               )}
 
               {/* Description */}
@@ -322,7 +347,7 @@ export default function ProductDetailPage() {
                   <form onSubmit={handleSubmitReview}>
                     <div style={{ marginBottom: '12px' }}>
                       <label style={{ display: 'block', fontWeight: 600, fontSize: '0.85rem', marginBottom: '6px' }}>Rating</label>
-                      <select value={newReview.rating} onChange={(e) => setNewReview({ ...newReview, rating: Number(e.target.value) })} className="input" style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)' }}>
+                      <select value={newReview.rating} onChange={(e) => setNewReview({ ...newReview, rating: Number(e.target.value) })} style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)' }}>
                         <option value={5}>5 Stars - Excellent</option>
                         <option value={4}>4 Stars - Good</option>
                         <option value={3}>3 Stars - Average</option>
@@ -332,7 +357,7 @@ export default function ProductDetailPage() {
                     </div>
                     <div style={{ marginBottom: '16px' }}>
                       <label style={{ display: 'block', fontWeight: 600, fontSize: '0.85rem', marginBottom: '6px' }}>Review</label>
-                      <textarea className="input" rows="3" required value={newReview.comment} onChange={(e) => setNewReview({ ...newReview, comment: e.target.value })} placeholder="What did you like or dislike?" style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', resize: 'vertical' }} />
+                      <textarea rows="3" required value={newReview.comment} onChange={(e) => setNewReview({ ...newReview, comment: e.target.value })} placeholder="What did you like or dislike?" style={{ width: '100%', padding: '10px', borderRadius: '8px', border: '1px solid var(--border)', background: 'var(--bg)', color: 'var(--text)', resize: 'vertical' }} />
                     </div>
                     <button type="submit" className="btn-primary" style={{ width: '100%', justifyContent: 'center', padding: '12px' }} disabled={submittingReview}>
                       {submittingReview ? 'Submitting...' : 'Submit Review'}
@@ -349,17 +374,8 @@ export default function ProductDetailPage() {
 
       <style jsx global>{`
         @media (max-width: 900px) {
-          .product-detail-grid { 
-            grid-template-columns: 1fr !important; 
-            gap: 24px !important; 
-          }
-          .product-detail-grid > div[style*="position: sticky"] { 
-            position: static !important; 
-          }
-          .reviews-grid {
-            grid-template-columns: 1fr !important;
-            gap: 24px !important;
-          }
+          .product-detail-grid { grid-template-columns: 1fr !important; gap: 24px !important; }
+          .reviews-grid { grid-template-columns: 1fr !important; gap: 24px !important; }
         }
         @media (max-width: 768px) {
           .product-detail-grid img { max-height: 400px !important; }

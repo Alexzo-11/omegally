@@ -2,7 +2,7 @@
 import { NextResponse } from 'next/server';
 import { connectToDatabase } from '@/lib/mongoose';
 import Product from '@/models/Product';
-import User from '@/models/User'; // Import User to verify admin
+import User from '@/models/User';
 import { verifyToken } from '@/lib/jwt';
 
 // GET: Fetch products
@@ -10,23 +10,30 @@ export async function GET(req) {
   try {
     await connectToDatabase();
     const { searchParams } = new URL(req.url);
-    const limit = parseInt(searchParams.get('limit')) || 2000;
+    const limit = parseInt(searchParams.get('limit')) || 1000;
     const page = parseInt(searchParams.get('page')) || 1;
     const skip = (page - 1) * limit;
 
-    const products = await Product.find({}).sort({ createdAt: -1 }).skip(skip).limit(limit).lean();
+    // lean() makes it faster and returns plain JS objects (includes variants)
+    const products = await Product.find({})
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean();
+
     return NextResponse.json({ products });
   } catch (error) {
+    console.error('GET Products Error:', error);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
 
-// POST: Create a new product (Admin only)
+// POST: Create a new product
 export async function POST(req) {
   try {
     await connectToDatabase();
     
-    // 1. Check Auth
+    // 1. Auth Check
     const authHeader = req.headers.get('authorization');
     const token = authHeader?.split(' ')[1];
     if (!token) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -39,24 +46,27 @@ export async function POST(req) {
       return NextResponse.json({ error: 'Admin access required' }, { status: 403 });
     }
 
-    // 2. Parse Body
     const body = await req.json();
 
-    // 3. Save Product
+    // 2. Create Product with Variants
     const product = new Product({
       title: body.title,
       description: body.description || '',
-      price: Number(body.price),
+      price: Number(body.price) || 0,
       discountPrice: Number(body.discountPrice) || 0,
       deliveryFee: Number(body.deliveryFee) || 0,
       stock: Number(body.stock) || 0,
       images: Array.isArray(body.images) ? body.images : [],
       category: body.category || 'Other',
       brand: body.brand || '',
-      sizes: Array.isArray(body.sizes) ? body.sizes : [],
-      colors: Array.isArray(body.colors) ? body.colors : [],
       isFeatured: Boolean(body.isFeatured),
-       variants: Array.isArray(body.variants) ? body.variants : [], // ✅ SAVE VARIANTS
+      // ✅ SAVE VARIANTS ARRAY
+      variants: Array.isArray(body.variants) ? body.variants.map(v => ({
+        size: v.size,
+        color: v.color,
+        price: Number(v.price),
+        stock: Number(v.stock),
+      })) : [],
     });
 
     await product.save();
