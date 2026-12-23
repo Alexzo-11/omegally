@@ -149,38 +149,55 @@ export default function AdminDashboardPage() {
     ].filter((d) => d.value > 0);
 
     // Last 7 days revenue trend
-    const days = [];
-    for (let i = 6; i >= 0; i--) {
-      const d = new Date();
-      d.setHours(0, 0, 0, 0);
-      d.setDate(d.getDate() - i);
-      days.push({
-        date: d,
-        label: d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
-        key: d.toISOString().split('T')[0],
-        revenue: 0,
-        orders: 0,
-      });
-    }
-    const dayMap = Object.fromEntries(days.map((d) => [d.key, d]));
-    orders.forEach((o) => {
-      const created = new Date(o.createdAt);
-      const key = new Date(created.setHours(0, 0, 0, 0)).toISOString().split('T')[0];
-      if (dayMap[key]) {
-        dayMap[key].revenue += Number(o.amountPaid) || 0;
-        dayMap[key].orders += 1;
-      }
-    });
-    const trendData = days.map((d) => ({
-      name: d.label,
-      revenue: d.revenue,
-      orders: d.orders,
-    }));
+const days = [];
+for (let i = 6; i >= 0; i--) {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() - i);
+  days.push({
+    date: d,
+    label: d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+    key: d.toISOString().split('T')[0],
+    revenue: 0,
+    orders: 0,
+  });
+}
+const dayMap = Object.fromEntries(days.map((d) => [d.key, d]));
+
+orders.forEach((o) => {
+  const raw = o.createdAt || o.paidAt || o.updatedAt;
+  const parsed = raw ? new Date(raw) : null;
+
+  // ✅ Skip records with missing or invalid dates
+  if (!parsed || isNaN(parsed.getTime())) {
+    console.warn('Skipping order with invalid createdAt:', o._id, raw);
+    return;
+  }
+
+  const normalized = new Date(parsed);
+  normalized.setHours(0, 0, 0, 0);
+  const key = normalized.toISOString().split('T')[0];
+
+  if (dayMap[key]) {
+    dayMap[key].revenue += Number(o.amountPaid) || 0;
+    dayMap[key].orders += 1;
+  }
+});
+
+const trendData = days.map((d) => ({
+  name: d.label,
+  revenue: d.revenue,
+  orders: d.orders,
+}));
 
     // Recent orders (for quick view table)
     const recentOrders = [...orders]
-      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
-      .slice(0, 6);
+  .sort((a, b) => {
+    const da = new Date(a.createdAt || 0).getTime();
+    const db = new Date(b.createdAt || 0).getTime();
+    return (isNaN(db) ? 0 : db) - (isNaN(da) ? 0 : da);
+  })
+  .slice(0, 6);
 
     return {
       totalRevenue,
